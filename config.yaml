@@ -84,6 +84,9 @@ categories:
     publish_et: "09:30"
     daily: false
 
+# Most videos that go out in one day, all series together (2 or 3; never more than 3).
+daily_limit: 3
+
 # Optional: put your own topic ideas in topics.txt (one per line).
 # The generator uses those first, then lets the AI pick new topics.
 topics_file: "topics.txt"

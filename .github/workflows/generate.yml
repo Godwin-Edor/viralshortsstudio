@@ -2,7 +2,8 @@ name: Generate and post videos
 
 # Videos are made up to two days ahead and YouTube releases each at its series' time
 # (publish_et in config.yaml), because GitHub often starts these jobs hours late.
-# The dashboard's "+ New video" button makes one video from a random daily series, posted at once.
+# The dashboard's "+ New video" button makes one video from a random daily series. It is posted
+# at once, or on the next day with room if today already has the daily limit (3 at most).
 
 on:
   schedule:                   # three tries a day; each makes one video per series with a free slot
@@ -30,7 +31,7 @@ jobs:
     outputs:
       list: ${{ steps.pick.outputs.list }}
       any: ${{ steps.pick.outputs.any }}
-      ahead: ${{ steps.pick.outputs.ahead }}
+      slots: ${{ steps.pick.outputs.slots }}
       topic: ${{ steps.pick.outputs.topic }}
     steps:
       - uses: actions/checkout@v4
@@ -84,7 +85,7 @@ jobs:
           X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
           X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}
           CATEGORY: ${{ matrix.category }}
-          SCHEDULE_AHEAD: ${{ needs.plan.outputs.ahead }}
+          SLOTS: ${{ needs.plan.outputs.slots }}
           TOPIC: ${{ needs.plan.outputs.topic || github.event.inputs.topic }}
           COUNT_OF_CATEGORIES: ${{ strategy.job-total }}
         run: |

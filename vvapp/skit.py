@@ -155,7 +155,7 @@ def make_skit(cfg: dict, cat: dict) -> dict:
         script = {"topic": idea["topic"], "title": idea["title"], "scenes": [{"text": idea["video_prompt"]}],
                   "category": cat["key"], "series": cat["series"], "youtube_category": cat.get("youtube_category"),
                   "ai_people": True, "ai_video": True, "fun_score": idea.get("fun_score"),
-                  "publish_at": publish_time(cat, cfg.get("slots_ahead", 2))}
+                  "publish_at": publish_time(cat)}
         row = db.insert_video({
             "id": vid_id, "topic": idea["topic"], "title": idea["title"][:95],
             "caption": idea.get("caption", ""), "hashtags": tags, "script": script,

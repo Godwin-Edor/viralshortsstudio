@@ -15,7 +15,7 @@ SERIES_TEXT = {"series": 60, "niche": 600, "format": 1200, "hashtag": 40}
 NUMBERS = {
     "target_seconds": (15, 60, True), "seconds_per_shot": (1.5, 6, False), "ai_people_per_video": (0, 5, True),
     "music_volume": (0, 0.5, False), "min_hook_score": (1, 10, True), "min_fun_score": (1, 10, True),
-    "review_rewrites": (0, 4, True), "slots_ahead": (1, 3, True), "voice_speed": (-20, 50, True),
+    "review_rewrites": (0, 4, True), "slots_ahead": (1, 3, True), "daily_limit": (2, 3, True), "voice_speed": (-20, 50, True),
     "caption_size": (60, 160, True), "caption_words": (1, 5, True), "caption_height": (200, 1200, True),
 }
 FLAGS = ["auto_post", "check_footage"]
@@ -40,6 +40,7 @@ def current(cfg: dict) -> dict:
     out = {n: cfg.get(n) for n in NUMBERS if n in cfg}
     out.update({n: cap.get(c) for n, c in CAPTION.items()})
     out["slots_ahead"] = cfg.get("slots_ahead", 2)
+    out["daily_limit"] = cfg.get("daily_limit", 3)
     out["voice_speed"] = int(str(cfg.get("voice_rate", "+0%")).rstrip("%"))
     out["voice"] = cfg["voice"]
     out["caption_color"] = cap.get("highlight_color", "00E5FF")

@@ -8,6 +8,7 @@ Usage:
   python -m vvapp.generate --offline     # test render only: no API keys, no upload
 """
 import argparse
+import json
 import math
 import os
 import random
@@ -24,7 +25,6 @@ from . import settings
 from .captions import build_ass
 from .config import ROOT, load_config
 from .render import color_shot, concat_audio, concat_shots, final_render, make_shot
-from .schedule import next_free_slot
 
 OUT_DIR = ROOT / "out"
 
@@ -61,16 +61,10 @@ def get_category(cfg: dict, key: str | None) -> dict | None:
     raise SystemExit(f"Unknown category '{key}'. Choose one of: {', '.join(c['key'] for c in cats)}")
 
 
-def publish_time(cat: dict | None, count: int = 2) -> str | None:
-    """The series' next free publish slot (UTC) in the daily run. None = publish straight away
+def publish_time(cat: dict | None) -> str | None:
+    """The publish slot (UTC) the plan job gave this series. None = as soon as the daily limit allows
     (the dashboard's "+ New video" button)."""
-    if os.environ.get("SCHEDULE_AHEAD") != "yes" or not (cat or {}).get("publish_et"):
-        return None
-    from . import db
-    slot = next_free_slot(cat, db.recent_videos(), count=count)
-    if not slot:
-        raise RuntimeError(f"Every upcoming slot of '{cat['key']}' is already filled")
-    return slot
+    return json.loads(os.environ.get("SLOTS") or "{}").get((cat or {}).get("key"))
 
 
 def _pick_music(cfg: dict) -> str | None:
@@ -273,7 +267,7 @@ def make_video(cfg: dict, topic: str | None = None, offline: bool = False, cat: 
         dest = f"{datetime.now(timezone.utc):%Y-%m-%d}/{vid_id}.mp4"
         url = db.upload_file(final, dest)
         auto = bool(cfg.get("auto_post"))
-        script["publish_at"] = publish_time(cat, cfg.get("slots_ahead", 2))
+        script["publish_at"] = publish_time(cat)
         row = db.insert_video({
             "id": vid_id,
             "topic": script["topic"],

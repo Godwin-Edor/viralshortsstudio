@@ -41,7 +41,7 @@
     ai_people_per_video: ["AI-made people per video", 0, 5, 1], caption_size: ["Caption size", 60, 160, 1],
     caption_words: ["Caption words at a time", 1, 5, 1], caption_height: ["Caption height from the bottom", 200, 1200, 10],
     min_hook_score: ["Lowest hook score allowed (1 to 10)", 1, 10, 1], min_fun_score: ["Lowest fun score allowed (1 to 10)", 1, 10, 1],
-    review_rewrites: ["Rewrites before a topic is dropped", 0, 4, 1], slots_ahead: ["Days to prepare ahead", 1, 3, 1] };
+    review_rewrites: ["Rewrites before a topic is dropped", 0, 4, 1], slots_ahead: ["Days to prepare ahead", 1, 3, 1], daily_limit: ["Most videos a day (2 or 3)", 2, 3, 1] };
   const PLAT = [["youtube", "YouTube"], ["tiktok", "TikTok (draft in your app)"], ["instagram", "Instagram"], ["facebook", "Facebook"]];
   const KEYS = [["GH_TOKEN", "GitHub token", "Starts the jobs when you press a button here.", "https://github.com/settings/personal-access-tokens"],
     ["GEMINI_API_KEY", "Google Gemini key", "Writes and checks the scripts.", "https://aistudio.google.com/apikey"],
@@ -116,14 +116,15 @@
     const t = on.filter(c => c.time).map(c => +c.time.slice(0, 2) * 60 + +c.time.slice(3)).sort((a, b) => a - b);
     const gap = t.length > 1 ? Math.min(...t.map((x, i) => i ? x - t[i - 1] : t[0] + 1440 - t[t.length - 1])) : 1440;
     if ($("paused").checked) note.push("Daily videos are paused."); else if (!on.length) note.push("No series is on, so no daily videos will be made.");
-    if (on.length > 3) note.push(`${on.length} videos a day. In December 2026, only the first three uploads of each batch got views.`);
+    const most = readSettings().daily_limit;
+    if (on.length > most) note.push(`${on.length} series are on, but at most ${most} videos go out a day, so the series take turns.`);
     if (gap < 180) note.push("Some times are less than 3 hours apart. Spreading them out is safer.");
     $("adminWarn").innerHTML = [...new Set([...bad, ...note])].map(esc).join("<br>");
     $("adminSave").disabled = bad.length > 0; return bad;
   }
 
   function draw() {
-    const s = { ...base.settings, ...saved.settings };
+    const s = { daily_limit: 3, ...base.settings, ...saved.settings };
     const voices = VOICES.some(v => v[0] === s.voice) ? VOICES : [[s.voice, s.voice], ...VOICES];
     const next = videos.filter(v => new Date(v.script?.publish_at || 0) > new Date() && v.results?.youtube?.ok).sort((a, b) => a.script.publish_at < b.script.publish_at ? -1 : 1);
     const when = (d) => new Date(d).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" });
@@ -134,11 +135,12 @@
       ${flag(s, "auto_post", "Post automatically")}<small>Untick to approve each video yourself under To review.</small>
       <div class="g">${PLAT.map(([k, l]) => `<label class="t"><input type="checkbox" data-p="${k}" ${s.platforms.includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div>
       <small>Instagram and Facebook work only after they are connected.</small>
-      <div class="g">${num(s, "slots_ahead")}</div></div>
+      <div class="g">${num(s, "daily_limit")}${num(s, "slots_ahead")}</div>
+      <small>The daily limit covers everything, including videos you start yourself. Videos already scheduled stay as they are.</small></div>
     <h2>Make a video now</h2><div class="p"><div class="g">
       <label>Series<select id="nowKey">${nowOptions()}</select></label>
       <label>Topic (optional)<input id="nowTopic" maxlength="300" placeholder="Leave empty and the AI picks one"></label></div>
-      <button id="nowBtn">Make video</button><small>A single series is made and posted straight away. Wait for one to finish before starting another. Save your changes first.</small></div>
+      <button id="nowBtn">Make video</button><small>It goes out straight away if today has room under the daily limit, otherwise on the next day with room. Wait for one to finish before starting another. Save your changes first.</small></div>
     <h2>Coming up on YouTube</h2><div class="p up">${next.map(v => `<div>${esc(when(v.script.publish_at))} ET: <a href="https://studio.youtube.com/video/${encodeURIComponent(v.results.youtube.id || "")}/edit" target="_blank" rel="noopener">${esc(v.title)}</a></div>`).join("") || "Nothing scheduled yet."}
       <small>These keep their time when you change settings. Open one to change or delete it in YouTube Studio.</small></div>
     </div><div data-pane="series"><h2>Series and daily times (US Eastern)</h2>${series.map(seriesCard).join("")}<button id="addSeries">+ Add a series</button>

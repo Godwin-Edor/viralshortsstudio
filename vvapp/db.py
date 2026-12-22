@@ -76,12 +76,12 @@ def recent_topics(limit: int = 200) -> list[str]:
     return [row["topic"] for row in _check(r).json() if row.get("topic")]
 
 
-def recent_videos(days: int = 5) -> list[dict]:
-    """Rows made in the last few days (to see which publish slots are already filled)."""
+def recent_videos(days: int = 30) -> list[dict]:
+    """Rows made in the last few days (to see which days are already full)."""
     since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     r = requests.get(
         f"{_base()}/rest/v1/videos",
-        params={"select": "status,script,results", "created_at": f"gte.{since}"},
+        params={"select": "id,status,platforms,script,results,created_at", "created_at": f"gte.{since}"},
         headers=_headers(),
         timeout=30,
     )
