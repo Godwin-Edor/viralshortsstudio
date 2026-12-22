@@ -1,18 +1,18 @@
 name: Generate and post videos
 
-# Every morning: one video from EACH category in config.yaml, made at about 4 am Eastern and
-# scheduled on YouTube for that category's morning slot (7:00-9:30 am Eastern).
-# The dashboard's "+ New video" button makes one video from a random category, posted at once.
+# Videos are made up to two days ahead and YouTube releases each at its series' time
+# (publish_et in config.yaml), because GitHub often starts these jobs hours late.
+# The dashboard's "+ New video" button makes one video from a random daily series, posted at once.
 
 on:
-  schedule:                   # GitHub sometimes skips a scheduled run, so there are three tries;
-    - cron: "13 9 * * *"      # each one only makes the categories that are still missing today.
-    - cron: "21 10 * * *"     # (09:13 / 10:21 / 11:07 UTC = 4:13 / 5:21 / 6:07 am Eastern)
+  schedule:                   # three tries a day; each makes one video per series with a free slot
+    - cron: "13 9 * * *"      # (09:13 / 10:21 / 11:07 UTC, but GitHub may start them much later)
+    - cron: "21 10 * * *"
     - cron: "7 11 * * *"
   workflow_dispatch:
     inputs:
       category:
-        description: "all = one from every category, missing = only categories not made in the last 8 hours, one = random category, or a category key (mindblown, quiz, history, wyr, mystery, whatif)"
+        description: "missing or all = every daily series with a free slot, one = a random daily series now, or a series key (mindblown, quiz, wyr...)"
         required: false
         default: "one"
       topic:
@@ -30,6 +30,7 @@ jobs:
     outputs:
       list: ${{ steps.pick.outputs.list }}
       any: ${{ steps.pick.outputs.any }}
+      ahead: ${{ steps.pick.outputs.ahead }}
     steps:
       - uses: actions/checkout@v4
       - id: pick
@@ -39,35 +40,9 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
-          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
-          import json, os, random, re, urllib.request
-          from datetime import datetime, timedelta, timezone
-          text = open("config.yaml", encoding="utf-8").read()
-          blocks = re.split(r"^\s*-\s*key:\s*", text.split("categories:", 1)[1], flags=re.M)[1:]
-          keys = [b.split()[0] for b in blocks if not re.search(r"^\s*daily:\s*false", b, re.M)]
-          choice = (os.environ.get("CHOICE") or "one").strip()
-          if os.environ["EVENT"] == "schedule" or choice == "missing":
-              done = set()
-              try:  # categories already made in the last 8 hours (an earlier try this morning)
-                  since = (datetime.now(timezone.utc) - timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M:%SZ")
-                  url = (os.environ["SUPABASE_URL"] + "/rest/v1/videos?select=script&status=neq.rejected"
-                         + "&created_at=gte." + since)
-                  key = os.environ["SUPABASE_SERVICE_KEY"]
-                  req = urllib.request.Request(url, headers={"apikey": key, "Authorization": "Bearer " + key})
-                  for row in json.load(urllib.request.urlopen(req, timeout=30)):
-                      done.add((row.get("script") or {}).get("category"))
-              except Exception as e:
-                  print("could not check earlier videos:", e, file=__import__("sys").stderr)
-              pick = [k for k in keys if k not in done]
-          elif choice == "all":
-              pick = keys
-          elif choice in keys:
-              pick = [choice]
-          else:
-              pick = [random.choice(keys)]
-          print("list=" + json.dumps(pick))
-          print("any=" + ("yes" if pick else "no"))
-          EOF
+          pip install -q requests PyYAML
+          python3 -m vvapp.schedule > plan.txt
+          cat plan.txt >> "$GITHUB_OUTPUT"
 
   generate:
     needs: plan
@@ -108,6 +83,7 @@ jobs:
           X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
           X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}
           CATEGORY: ${{ matrix.category }}
+          SCHEDULE_AHEAD: ${{ needs.plan.outputs.ahead }}
           TOPIC: ${{ github.event.inputs.topic }}
           COUNT_OF_CATEGORIES: ${{ strategy.job-total }}
         run: |

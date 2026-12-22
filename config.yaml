@@ -7,10 +7,10 @@ niche: "Mind-blowing, true facts that make people say \"I never knew that!\""
 audience: "curious teenagers and adults who scroll short videos (content must be suitable for under-18s)"
 language: "English"
 
-# ---------- Categories (one video from each, every US morning) ----------
-# Each category is a recurring series. The daily run makes one video per category and
-# schedules it on YouTube for its morning slot (US Eastern time). Order = posting order.
-# Remove a block to stop that category; copy one to add a new category.
+# ---------- Categories (one video a day from each, hours apart) ----------
+# Each category is a recurring series. Videos are made ahead and YouTube
+# publishes each at its publish_et time (US Eastern). Keep the times hours apart.
+# daily: false pauses a series; copy a block to add a new one.
 categories:
   - key: tinyboss
     type: ai_video                  # photorealistic AI comedy clip with its own voices (Veo)
@@ -19,8 +19,9 @@ categories:
     format: "Like the viral 'baby on the phone' reels: a cute, very expressive toddler in a cosy real home talks like an adult in babble mixed with a few clear words, while a parent in the background reacts. Ends with a funny final line or look."
     hashtag: "funnybaby"
     youtube_category: "23"          # Comedy
-    publish_et: "07:00"
+    publish_et: "18:30"
     fallback: wyr                   # used when Veo is not available on the key
+    daily: false                    # set to true (and wyr to false) once Google billing is on
   - key: mindblown
     series: "You've Been Lied To"
     niche: "Popular myths and 'facts' almost everyone believes that are actually wrong (bulls hate red, goldfish 3-second memory, glass is a liquid), busted with the surprising truth."
@@ -32,11 +33,11 @@ categories:
   - key: quiz
     series: "Can You Guess It?"
     niche: "Guessing game: an amazing mystery animal, place, object, food or invention described with clever clues."
-    format: "Hook = 'Only 1 in 10 people can guess this in 3 clues.' Give 3 clues from hardest to easiest, each with a short pause line ('Got it yet?'). Then 'Comment your guess... 3, 2, 1' and the reveal with one more wow fact. The answer must NOT appear in the title, hook text or caption."
+    format: "Hook = 'Only 1 in 10 people can guess this in 3 clues.' Give 3 clues from hardest to easiest, each with a short pause line ('Got it yet?'). Then 'Comment your guess... 3, 2, 1' and the reveal with one more wow fact. The title must tease this answer's strangest clue, never a generic 'Can you guess this creature in 3 clues?'. The answer must NOT appear in the title, hook text or caption."
     hashtag: "quiz"
     youtube_category: "24"          # Entertainment
     footage: ["question mark", "magnifying glass", "puzzle"]
-    publish_et: "08:00"
+    publish_et: "12:30"
   - key: history
     series: "History's Strangest True Stories"
     niche: "Surprising, true, family-friendly stories from history: bizarre events, odd inventions, strange laws, incredible coincidences, lucky accidents and clever tricks. NO wars, armies, soldiers, weapons, battles, deaths, disasters, crime or cruelty."
@@ -45,6 +46,7 @@ categories:
     youtube_category: "27"
     footage: ["ancient ruins", "old map", "museum"]
     publish_et: "09:00"
+    daily: false                    # paused 2026-12: these uploads were shown to almost nobody
   - key: pets
     type: ai_video
     series: "If Pets Could Talk"
@@ -54,6 +56,7 @@ categories:
     youtube_category: "15"
     publish_et: "08:30"
     fallback: whatif
+    daily: false                    # paused 2026-12: these uploads were shown to almost nobody
   - key: wyr
     series: "Would You Rather?"
     niche: "Fun, imaginative 'would you rather' dilemmas (live on Mars or under the ocean, be able to fly or breathe underwater) answered with real science."
@@ -61,8 +64,7 @@ categories:
     hashtag: "wouldyourather"
     youtube_category: "24"
     footage: ["fork in the road", "ocean", "planet"]
-    publish_et: "08:30"
-    daily: false                    # backup series (used when Veo is unavailable)
+    publish_et: "18:30"
   - key: mystery
     series: "Mysteries Nobody Can Explain"
     niche: "Real, family-friendly unexplained (or recently solved) mysteries: strange signals from space, undeciphered books, ancient machines, moving rocks, lost cities. Clearly separate what is known from what is unknown; no ghosts, horror or anything scary."
@@ -71,6 +73,7 @@ categories:
     youtube_category: "27"
     footage: ["ancient ruins", "night sky", "old book"]
     publish_et: "09:30"
+    daily: false                    # paused 2026-12: these uploads were shown to almost nobody
   - key: whatif
     series: "What If...?"
     niche: "Epic science-based 'what if' scenarios answered with real physics, biology and astronomy (what if you could dig through the Earth, what if Earth had rings, what if humans could photosynthesize). Imaginative but accurate, full of wonder, never scary or doom-laden."

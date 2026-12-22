@@ -231,13 +231,17 @@ def pick_topic(cfg: dict, past_topics: list[str], cat: dict | None = None) -> st
     return best["topic"].strip()
 
 
-def write_script(cfg: dict, topic: str, fix: str = "", cat: dict | None = None) -> dict:
+def write_script(cfg: dict, topic: str, fix: str = "", cat: dict | None = None,
+                 past_titles: list[str] | None = None) -> dict:
     seconds = int(cfg.get("target_seconds", 40))
     prompt = PROMPT.format(
         audience=cfg["audience"], language=cfg.get("language", "English"),
         topic=topic, seconds=seconds, words=int(seconds * 2.6), safety=SAFETY_RULES, **_cat(cfg, cat),
         ai_people=int(cfg.get("ai_people_per_video", 3)),
     )
+    if past_titles:
+        prompt += ("\n\nThe title must name something specific to THIS video. Do not reuse the wording or "
+                   "sentence pattern of these recent titles:\n" + "\n".join(f"- {t}" for t in past_titles) + "\n")
     if fix:
         prompt += f"\n\nA reviewer rejected the previous version. Fix ALL of this:\n{fix}\n"
     data = _gemini(prompt, cfg["gemini_model"])
@@ -269,12 +273,13 @@ def review_script(cfg: dict, script: dict, cat: dict | None = None) -> dict:
     return data
 
 
-def write_and_review(cfg: dict, topic: str, cat: dict | None = None) -> tuple[dict, dict]:
+def write_and_review(cfg: dict, topic: str, cat: dict | None = None,
+                     past_titles: list[str] | None = None) -> tuple[dict, dict]:
     """Writes a script and has the AI reviewer check it; rewrites up to `review_rewrites` times."""
     fix = ""
     review = {}
     for attempt in range(int(cfg.get("review_rewrites", 2)) + 1):
-        script = write_script(cfg, topic, fix, cat)
+        script = write_script(cfg, topic, fix, cat, past_titles)
         review = review_script(cfg, script, cat)
         print(f"Review {attempt + 1}: approve={review['approve']} hook={review.get('hook_score')} fun={review.get('fun_score')} "
               f"problems={review.get('problems')}")

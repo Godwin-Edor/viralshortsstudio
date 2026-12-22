@@ -23,7 +23,7 @@ def post(video: dict, local_file: str, cfg: dict) -> dict:
     tags = video.get("hashtags") or []
     script = video.get("script") or {}
     series = script.get("series")
-    description = (f"{series} - a new one every morning. Subscribe so you don't miss tomorrow's!\n\n" if series else "") \
+    description = (f"{series} - a new one every day. Subscribe so you don't miss tomorrow's!\n\n" if series else "") \
         + f"{video.get('caption', '')}\n\n" \
         + ("Some people shown are AI-generated and fictional.\n\n" if script.get("ai_people") else "") \
         + " ".join(f"#{t}" for t in tags) + " #Shorts"

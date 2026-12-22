@@ -1,6 +1,6 @@
 """Tiny Supabase client (database + storage) using plain REST calls."""
 import mimetypes
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 
@@ -69,6 +69,28 @@ def recent_topics(limit: int = 200) -> list[str]:
         timeout=30,
     )
     return [row["topic"] for row in _check(r).json() if row.get("topic")]
+
+
+def recent_videos(days: int = 5) -> list[dict]:
+    """Rows made in the last few days (to see which publish slots are already filled)."""
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    r = requests.get(
+        f"{_base()}/rest/v1/videos",
+        params={"select": "status,script,results", "created_at": f"gte.{since}"},
+        headers=_headers(),
+        timeout=30,
+    )
+    return _check(r).json()
+
+
+def recent_titles(limit: int = 60) -> list[str]:
+    r = requests.get(
+        f"{_base()}/rest/v1/videos",
+        params={"select": "title", "order": "created_at.desc", "limit": str(limit)},
+        headers=_headers(),
+        timeout=30,
+    )
+    return [row["title"] for row in _check(r).json() if row.get("title")]
 
 
 # ---------------- storage ----------------

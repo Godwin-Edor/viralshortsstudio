@@ -9,6 +9,7 @@ Usage:
 """
 import argparse
 import math
+import os
 import random
 
 import requests
@@ -16,13 +17,13 @@ import shutil
 import subprocess
 import tempfile
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from .captions import build_ass
 from .config import ROOT, load_config
 from .render import color_shot, concat_audio, concat_shots, final_render, make_shot
+from .schedule import next_free_slot
 
 OUT_DIR = ROOT / "out"
 
@@ -60,18 +61,15 @@ def get_category(cfg: dict, key: str | None) -> dict | None:
 
 
 def publish_time(cat: dict | None) -> str | None:
-    """Today's morning slot for this category (US Eastern) as a UTC timestamp, if it is still
-    at least 20 minutes away. Otherwise None = publish straight away."""
-    slot = (cat or {}).get("publish_et")
+    """The series' next free publish slot (UTC) in the daily run. None = publish straight away
+    (the dashboard's "+ New video" button)."""
+    if os.environ.get("SCHEDULE_AHEAD") != "yes" or not (cat or {}).get("publish_et"):
+        return None
+    from . import db
+    slot = next_free_slot(cat, db.recent_videos())
     if not slot:
-        return None
-    et = ZoneInfo("America/New_York")
-    now = datetime.now(et)
-    h, m = (int(x) for x in slot.split(":"))
-    when = now.replace(hour=h, minute=m, second=0, microsecond=0)
-    if when - now < timedelta(minutes=20):
-        return None
-    return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        raise RuntimeError(f"Every upcoming slot of '{cat['key']}' is already filled")
+    return slot
 
 
 def _pick_music(cfg: dict) -> str | None:
@@ -137,7 +135,7 @@ def make_video(cfg: dict, topic: str | None = None, offline: bool = False, cat: 
             from_file = None if (cat and not cat.get("use_topics_file")) else _next_topic_from_file(cfg, past)
             topic = topic or from_file or pick_topic(cfg, past, cat)
             print(f"Category: {(cat or {}).get('series', '-')}  Topic: {topic}")
-            script, review = write_and_review(cfg, topic, cat)
+            script, review = write_and_review(cfg, topic, cat, db.recent_titles())
             script["topic"] = topic  # keep the exact topic text so topics.txt items are not reused
             script["review"] = review
             if cat:
