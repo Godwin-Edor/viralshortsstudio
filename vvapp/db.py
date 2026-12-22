@@ -1,4 +1,5 @@
 """Tiny Supabase client (database + storage) using plain REST calls."""
+import json
 import mimetypes
 from datetime import datetime, timedelta, timezone
 
@@ -91,6 +92,30 @@ def recent_titles(limit: int = 60) -> list[str]:
         timeout=30,
     )
     return [row["title"] for row in _check(r).json() if row.get("title")]
+
+
+# ---------------- dashboard settings ----------------
+
+def posting_plan() -> dict:
+    """The choices saved on the dashboard's Posting plan page ({} = use config.yaml)."""
+    r = requests.get(
+        f"{_base()}/rest/v1/app_settings",
+        params={"key": "eq.posting_plan", "select": "value"},
+        headers=_headers(),
+        timeout=30,
+    )
+    rows = _check(r).json()
+    return json.loads(rows[0]["value"]) if rows and rows[0].get("value") else {}
+
+
+def set_setting(key: str, value: str) -> None:
+    r = requests.post(
+        f"{_base()}/rest/v1/app_settings",
+        json={"key": key, "value": value},
+        headers=_headers({"Prefer": "resolution=merge-duplicates,return=minimal"}),
+        timeout=30,
+    )
+    _check(r)
 
 
 # ---------------- storage ----------------

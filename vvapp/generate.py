@@ -23,7 +23,7 @@ from pathlib import Path
 from .captions import build_ass
 from .config import ROOT, load_config
 from .render import color_shot, concat_audio, concat_shots, final_render, make_shot
-from .schedule import next_free_slot
+from .schedule import apply_plan, next_free_slot
 
 OUT_DIR = ROOT / "out"
 
@@ -66,6 +66,7 @@ def publish_time(cat: dict | None) -> str | None:
     if os.environ.get("SCHEDULE_AHEAD") != "yes" or not (cat or {}).get("publish_et"):
         return None
     from . import db
+    cat = apply_plan([cat], db.posting_plan())[0]  # the dashboard may have changed the time
     slot = next_free_slot(cat, db.recent_videos())
     if not slot:
         raise RuntimeError(f"Every upcoming slot of '{cat['key']}' is already filled")
