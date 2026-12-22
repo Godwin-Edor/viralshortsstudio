@@ -13,6 +13,7 @@ from .config import env
 
 
 def main():
+    db.use_saved_keys()
     raw = env("YOUTUBE_CODE").strip()
     if raw.startswith("http"):
         raw = urllib.parse.parse_qs(urllib.parse.urlparse(raw).query).get("code", [""])[0]

@@ -15,7 +15,7 @@ import requests
 
 from . import db
 from .config import env
-from .script_writer import SAFETY_RULES, _gemini
+from .script_writer import SAFETY_RULES, _gemini, _house
 
 BASE = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -60,7 +60,7 @@ def write_skit(cfg: dict, cat: dict, past: list[str]) -> dict:
     seconds = int(cfg.get("veo", {}).get("seconds", 8))
     best = None
     for _ in range(2):  # keep the funnier of two ideas
-        data = _gemini(SKIT_PROMPT.format(series=cat["series"], niche=cat["niche"], format=cat.get("format", ""),
+        data = _gemini(SKIT_PROMPT.format(series=cat["series"], niche=cat["niche"], format=cat.get("format", "") + _house(cfg),
                                           seconds=seconds, words=int(seconds * 2.2), safety=SAFETY_RULES,
                                           past="\n".join(f"- {p}" for p in past[:150]) or "- (none)"),
                        cfg["gemini_model"], temperature=1.1, label="Skit")
@@ -155,7 +155,7 @@ def make_skit(cfg: dict, cat: dict) -> dict:
         script = {"topic": idea["topic"], "title": idea["title"], "scenes": [{"text": idea["video_prompt"]}],
                   "category": cat["key"], "series": cat["series"], "youtube_category": cat.get("youtube_category"),
                   "ai_people": True, "ai_video": True, "fun_score": idea.get("fun_score"),
-                  "publish_at": publish_time(cat) if auto else None}
+                  "publish_at": publish_time(cat, cfg.get("slots_ahead", 2))}
         row = db.insert_video({
             "id": vid_id, "topic": idea["topic"], "title": idea["title"][:95],
             "caption": idea.get("caption", ""), "hashtags": tags, "script": script,

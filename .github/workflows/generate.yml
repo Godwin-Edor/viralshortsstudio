@@ -31,6 +31,7 @@ jobs:
       list: ${{ steps.pick.outputs.list }}
       any: ${{ steps.pick.outputs.any }}
       ahead: ${{ steps.pick.outputs.ahead }}
+      topic: ${{ steps.pick.outputs.topic }}
     steps:
       - uses: actions/checkout@v4
       - id: pick
@@ -84,7 +85,7 @@ jobs:
           X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}
           CATEGORY: ${{ matrix.category }}
           SCHEDULE_AHEAD: ${{ needs.plan.outputs.ahead }}
-          TOPIC: ${{ github.event.inputs.topic }}
+          TOPIC: ${{ needs.plan.outputs.topic || github.event.inputs.topic }}
           COUNT_OF_CATEGORIES: ${{ strategy.job-total }}
         run: |
           set -o pipefail

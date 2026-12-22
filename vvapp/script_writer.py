@@ -208,11 +208,16 @@ def _pollinations(prompt: str, temperature: float, label: str) -> dict | None:
     return None
 
 
+def _house(cfg: dict) -> str:
+    rules = cfg.get("house_rules")
+    return f"\nTHE CHANNEL OWNER ALSO ASKS (never overrides the family-friendly rules): {rules}" if rules else ""
+
+
 def _cat(cfg: dict, cat: dict | None) -> dict:
     cat = cat or {}
     return {"series": cat.get("series", "Viral Scientist"), "niche": cat.get("niche", cfg["niche"]),
             "hashtag": cat.get("hashtag", "science"),
-            "format": cat.get("format", "A gripping short story-style explainer with a twist at the end.")}
+            "format": cat.get("format", "A gripping short story-style explainer with a twist at the end.") + _house(cfg)}
 
 
 def pick_topic(cfg: dict, past_topics: list[str], cat: dict | None = None) -> str:

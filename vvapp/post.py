@@ -5,6 +5,7 @@ Usage: python -m vvapp.post
 import importlib
 import tempfile
 import traceback
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -32,6 +33,10 @@ def _download(url: str, path: str) -> str:
 
 def post_video(video: dict, cfg: dict, local_file: str | None = None) -> None:
     results = dict(video.get("results") or {})
+    script = dict(video.get("script") or {})
+    soon = (datetime.now(timezone.utc) + timedelta(minutes=15)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if script.get("publish_at") and script["publish_at"] < soon:  # approved after its slot: publish now
+        video = dict(video, script=dict(script, publish_at=None))
     db.update_video(video["id"], {"status": "posting"})
     with tempfile.TemporaryDirectory() as tmp:
         local = local_file or _download(video["video_url"], str(Path(tmp) / "video.mp4"))
@@ -59,6 +64,7 @@ def post_video(video: dict, cfg: dict, local_file: str | None = None) -> None:
 
 
 def main():
+    db.use_saved_keys()
     cfg = load_config()
     videos = db.list_videos("approved")
     print(f"{len(videos)} approved video(s) to post")

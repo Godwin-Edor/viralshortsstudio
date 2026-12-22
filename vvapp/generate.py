@@ -20,10 +20,11 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import settings
 from .captions import build_ass
 from .config import ROOT, load_config
 from .render import color_shot, concat_audio, concat_shots, final_render, make_shot
-from .schedule import apply_plan, next_free_slot
+from .schedule import next_free_slot
 
 OUT_DIR = ROOT / "out"
 
@@ -60,14 +61,13 @@ def get_category(cfg: dict, key: str | None) -> dict | None:
     raise SystemExit(f"Unknown category '{key}'. Choose one of: {', '.join(c['key'] for c in cats)}")
 
 
-def publish_time(cat: dict | None) -> str | None:
+def publish_time(cat: dict | None, count: int = 2) -> str | None:
     """The series' next free publish slot (UTC) in the daily run. None = publish straight away
     (the dashboard's "+ New video" button)."""
     if os.environ.get("SCHEDULE_AHEAD") != "yes" or not (cat or {}).get("publish_et"):
         return None
     from . import db
-    cat = apply_plan([cat], db.posting_plan())[0]  # the dashboard may have changed the time
-    slot = next_free_slot(cat, db.recent_videos())
+    slot = next_free_slot(cat, db.recent_videos(), count=count)
     if not slot:
         raise RuntimeError(f"Every upcoming slot of '{cat['key']}' is already filled")
     return slot
@@ -134,7 +134,9 @@ def make_video(cfg: dict, topic: str | None = None, offline: bool = False, cat: 
             from .script_writer import pick_topic, write_and_review
             past = db.recent_topics()
             from_file = None if (cat and not cat.get("use_topics_file")) else _next_topic_from_file(cfg, past)
-            topic = topic or from_file or pick_topic(cfg, past, cat)
+            used = {p.lower().strip() for p in past}
+            own = next((t for t in (cat or {}).get("topics") or [] if t.lower() not in used), None)
+            topic = topic or own or from_file or pick_topic(cfg, past, cat)
             print(f"Category: {(cat or {}).get('series', '-')}  Topic: {topic}")
             script, review = write_and_review(cfg, topic, cat, db.recent_titles())
             script["topic"] = topic  # keep the exact topic text so topics.txt items are not reused
@@ -271,7 +273,7 @@ def make_video(cfg: dict, topic: str | None = None, offline: bool = False, cat: 
         dest = f"{datetime.now(timezone.utc):%Y-%m-%d}/{vid_id}.mp4"
         url = db.upload_file(final, dest)
         auto = bool(cfg.get("auto_post"))
-        script["publish_at"] = publish_time(cat) if auto else None
+        script["publish_at"] = publish_time(cat, cfg.get("slots_ahead", 2))
         row = db.insert_video({
             "id": vid_id,
             "topic": script["topic"],
@@ -297,6 +299,16 @@ def make_video(cfg: dict, topic: str | None = None, offline: bool = False, cat: 
         shutil.rmtree(work, ignore_errors=True)
 
 
+def report(cat: dict, error: str) -> None:
+    """Tells the admin page how this series' latest try went."""
+    from . import db
+    try:
+        db.set_setting(f"report_{cat['key']}", {"at": datetime.now(timezone.utc).isoformat(), "ok": not error,
+                                                "error": error[:300]})
+    except Exception as e:
+        print(f"Could not save the report: {e}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--count", type=int, default=None)
@@ -305,9 +317,13 @@ def main():
     ap.add_argument("--category", type=str, default=None)
     args = ap.parse_args()
     cfg = load_config()
+    if not args.offline:
+        from . import db
+        db.use_saved_keys()
+        cfg = settings.load(cfg)
     cat = get_category(cfg, args.category)
     count = args.count or int(cfg.get("videos_per_run", 1))
-    failures = 0
+    failures, error = 0, ""
     for i in range(count):
         topic = args.topic if i == 0 else None
         tries = 1 if topic else 3  # a topic the AI reviewer rejects is replaced by a new one
@@ -327,12 +343,16 @@ def main():
                 else:
                     row = make_video(cfg, topic=topic, offline=args.offline, cat=cat)
             except Exception as e:
-                row = None
+                row, error = None, str(e)
                 print(f"Video {i + 1} attempt {t + 1} failed: {e}")
+            if row and row.get("status") == "rejected":
+                error = "The AI reviewer rejected every topic it tried (see the Rejected tab)."
             if row and row.get("status") != "rejected":
                 break
         else:
             failures += 1
+    if cat and not args.offline:
+        report(cat, "" if failures < count else error)
     if failures == count:
         raise SystemExit(1)
 

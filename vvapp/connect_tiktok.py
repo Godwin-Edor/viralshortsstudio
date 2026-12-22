@@ -16,6 +16,7 @@ REDIRECT = "https://viralshortsstudio.netlify.app/oauth.html"
 
 
 def main():
+    db.use_saved_keys()
     code = urllib.parse.unquote(env("TIKTOK_CODE").strip())
     r = requests.post("https://open.tiktokapis.com/v2/oauth/token/", data={
         "client_key": env("TIKTOK_CLIENT_KEY"),
